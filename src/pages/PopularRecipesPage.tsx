@@ -68,7 +68,7 @@ export function PopularRecipesPage() {
 
     auth.updateAction(recipe.id, 'like', newLiked);
     
-    if (!recipe._isExternalMock) {
+    {
       apiToggleLike(recipe.id, newLiked ? 'like' : 'unlike')
         .then(res => {
           setRecipes(prev => prev.map(r => {
@@ -112,7 +112,7 @@ export function PopularRecipesPage() {
 
     auth.updateAction(recipe.id, 'bookmark', newBookmarked);
 
-    if (!recipe._isExternalMock) {
+    {
       apiToggleBookmark(recipe.id, newBookmarked ? 'bookmark' : 'unbookmark')
         .then(res => {
           setRecipes(prev => prev.map(r => {

@@ -1,279 +1,113 @@
 import { PrismaClient } from '@prisma/client';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const importPath = path.join(__dirname, '..', 'prisma', 'local_recipes_export.json');
-
+const inputPath = process.argv[2] ? path.resolve(process.cwd(), process.argv[2]) : null;
 const prisma = new PrismaClient();
 
-const CATEGORY_IMAGES = {
-  'Ayam': [
-    'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1606728035253-49e8a23146de?w=600&auto=format&fit=crop&q=80'
-  ],
-  'Nasi': [
-    'https://images.unsplash.com/photo-1601050690597-df056fb4ce78?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1541832676-9b763b0239ab?w=600&auto=format&fit=crop&q=80'
-  ],
-  'Mie': [
-    'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1612966608967-30dc550b58da?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1552611052-33e04de081de?w=600&auto=format&fit=crop&q=80'
-  ],
-  'Daging': [
-    'https://images.unsplash.com/photo-1608897013039-887f21d8c804?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1544025162-d76694265947?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1603048588665-791ca8aea617?w=600&auto=format&fit=crop&q=80'
-  ],
-  'Ikan': [
-    'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1580958189406-2158fe3c574d?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=600&auto=format&fit=crop&q=80'
-  ],
-  'Telur': [
-    'https://images.unsplash.com/photo-1516685018646-549198525c1b?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1506084868230-bb9d95c24759?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=600&auto=format&fit=crop&q=80'
-  ],
-  'Tahu & Tempe': [
-    'https://images.unsplash.com/photo-1598965402089-897ce52e8355?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=600&auto=format&fit=crop&q=80'
-  ],
-  'Sayur': [
-    'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1505253716362-afaea1d3d1af?w=600&auto=format&fit=crop&q=80'
-  ],
-  'Sambal': [
-    'https://images.unsplash.com/photo-1588166524941-3bf61a9c41db?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1600891964599-f61ba0e24092?w=600&auto=format&fit=crop&q=80'
-  ],
-  'Cemilan': [
-    'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1541532713592-79a0317b6b77?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1600891964599-f61ba0e24092?w=600&auto=format&fit=crop&q=80'
-  ],
-  'Camilan': [
-    'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1541532713592-79a0317b6b77?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1600891964599-f61ba0e24092?w=600&auto=format&fit=crop&q=80'
-  ],
-  'Minuman': [
-    'https://images.unsplash.com/photo-1497534446932-c925b458314e?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1536935338788-846bb9981813?w=600&auto=format&fit=crop&q=80'
-  ],
-  'Lainnya': [
-    'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1484723091739-30a097e8f929?w=600&auto=format&fit=crop&q=80'
-  ]
-};
-
-function getCuratedImage(category, slug) {
-  const images = CATEGORY_IMAGES[category] || CATEGORY_IMAGES['Lainnya'];
-  let hash = 0;
-  for (let i = 0; i < slug.length; i++) {
-    hash += slug.charCodeAt(i);
-  }
-  return images[hash % images.length];
+function slugify(value) {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 80);
 }
 
-function isValidImageUrl(url) {
-  if (!url || typeof url !== 'string') return false;
-  const trimmed = url.trim();
-  if (trimmed.length === 0) return false;
-  if (!/^https?:\/\//i.test(trimmed)) return false;
-  const lower = trimmed.toLowerCase();
-  if (lower.includes('placeholder') || lower.includes('broken-image')) return false;
-  return true;
+function toStringArray(value) {
+  if (Array.isArray(value)) return value.filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim());
+  if (typeof value !== 'string') return [];
+
+  try {
+    const parsed = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed.filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim());
+  } catch {
+    return value.split('\n').map((item) => item.trim()).filter(Boolean);
+  }
+
+  return [];
 }
 
+function normalizeRecipe(record) {
+  const title = typeof record.title === 'string' ? record.title.trim() : '';
+  const ingredients = toStringArray(record.ingredients);
+  const steps = toStringArray(record.steps);
+  if (!title || ingredients.length === 0 || steps.length === 0) return null;
 
-function generateEditorialDescription(title, category) {
-  const cleanTitle = title.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
-  if (category === 'Ayam') {
-    return `${cleanTitle} yang gurih dengan perpaduan rempah khas Nusantara yang kaya rasa.`;
-  }
-  if (category === 'Sayur') {
-    return `${cleanTitle} segar dan sehat, dimasak praktis dengan rasa gurih alami yang pas untuk santapan harian.`;
-  }
-  if (category === 'Telur') {
-    return `${cleanTitle} lezat dengan bumbu meresap sempurna, pilihan praktis yang disukai seluruh keluarga.`;
-  }
-  if (category === 'Daging') {
-    return `${cleanTitle} empuk nan gurih dengan rempah otentik, dimasak perlahan hingga bumbu meresap sempurna.`;
-  }
-  if (category === 'Ikan') {
-    return `${cleanTitle} dengan daging lembut berbalut bumbu tradisional pilihan, nikmat disantap selagi hangat.`;
-  }
-  if (category === 'Tahu & Tempe') {
-    return `${cleanTitle} gurih renyah kaya cita rasa lokal, pendamping makan nasi yang ekonomis dan nikmat.`;
-  }
-  if (category === 'Sambal') {
-    return `${cleanTitle} pedas segar beraroma khas, pelengkap wajib hidangan makan Anda hari ini.`;
-  }
-  if (category === 'Nasi') {
-    return `${cleanTitle} lezat kaya rempah beraroma harum, praktis, mengenyangkan, dan menggugah selera.`;
-  }
-  if (category === 'Mie') {
-    return `${cleanTitle} kenyal lezat berbalut bumbu gurih yang nendang, kreasi favorit keluarga tercinta.`;
-  }
-  if (category === 'Minuman') {
-    return `${cleanTitle} manis segar beraroma alami, pelepas dahaga tradisional yang legit dan memanjakan.`;
-  }
-  return `${cleanTitle} ala rumahan yang simpel, kaya rasa, dan cocok untuk melengkapi menu makan siang Anda.`;
-}
+  const slug = typeof record.slug === 'string' && record.slug.trim()
+    ? slugify(record.slug)
+    : slugify(title);
+  const category = typeof record.category === 'string' && record.category.trim()
+    ? record.category.trim()
+    : 'Lainnya';
+  const tags = toStringArray(record.tags);
+  const keywords = toStringArray(record.keywords);
 
-function cleanTitle(title) {
-  return title.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
-}
-
-function slugify(text) {
-  return text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim().substring(0, 80);
+  return {
+    slug,
+    title,
+    image: typeof record.image === 'string' && /^https?:\/\//i.test(record.image) ? record.image.trim() : null,
+    category,
+    shortDescription: typeof record.shortDescription === 'string' && record.shortDescription.trim()
+      ? record.shortDescription.trim()
+      : null,
+    ingredients,
+    steps,
+    tags: [...new Set(tags.length ? tags : [category])],
+    keywords: [...new Set(keywords.length ? keywords : [title.toLowerCase(), category.toLowerCase()])],
+    sourceUrl: typeof record.sourceUrl === 'string' && record.sourceUrl.trim() ? record.sourceUrl.trim() : null,
+    sourceName: typeof record.sourceName === 'string' && record.sourceName.trim() ? record.sourceName.trim() : 'Rasaji',
+  };
 }
 
 async function main() {
-  console.log('Starting dynamic recipe database sanitization & import...');
-  
-  if (!fs.existsSync(importPath)) {
-    console.error(`Error: Export file not found at ${importPath}`);
-    process.exit(1);
-  }
-  
-  const rawData = fs.readFileSync(importPath, 'utf8');
-  const rawRecipes = JSON.parse(rawData);
-  
-  console.log(`Loaded ${rawRecipes.length} recipes from export file.`);
-  
-  const cleanRecipes = rawRecipes.filter(r => {
-    if (r.status === 'rejected') return false;
-    const titleLower = (r.title || '').toLowerCase();
-    if (titleLower.includes('kipas sederhana')) return false;
-    if (titleLower.includes('babi')) return false;
-    if (titleLower.includes('test')) return false;
-    if (titleLower.includes('placeholder')) return false;
-    if (titleLower.includes('query')) return false;
-    if (r.category === 'Lauk') return false;
-    if (cleanTitle(r.title).length < 4) return false;
-    return true;
-  });
-  
-  console.log(`Filter complete: ${cleanRecipes.length} clean verified recipes remain.`);
-  let upsertedCount = 0;
-  
-  for (const r of cleanRecipes) {
-    const titleVal = cleanTitle(r.title);
-    const slugVal = slugify(titleVal);
-    const catVal = r.category || 'Lainnya';
-    const imageVal = isValidImageUrl(r.image) ? r.image.trim() : getCuratedImage(catVal, slugVal);
-    
-    let descVal = r.shortDescription || '';
-    if (!descVal || descVal.startsWith('Bahan utama:') || descVal.length < 15) {
-      descVal = generateEditorialDescription(titleVal, catVal);
+  if (!inputPath) throw new Error('Usage: npm run db:import -- <path-to-recipes.json>');
+  if (!fs.existsSync(inputPath)) throw new Error(`Recipe file not found: ${inputPath}`);
+
+  const records = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
+  if (!Array.isArray(records)) throw new Error('Recipe JSON must contain an array.');
+
+  let imported = 0;
+  let skipped = 0;
+  for (const record of records) {
+    const recipe = normalizeRecipe(record);
+    if (!recipe) {
+      skipped += 1;
+      continue;
     }
 
-    // Curated tags and keywords
-    const tagsVal = Array.isArray(r.tags) ? r.tags : (r.tags ? JSON.parse(r.tags) : [catVal, "Tradisional", "Pilihan"]);
-    const keywordsVal = Array.isArray(r.keywords) ? r.keywords : (r.keywords ? JSON.parse(r.keywords) : [titleVal.toLowerCase(), catVal.toLowerCase()]);
-    
-    try {
-      await prisma.recipe.upsert({
-        where: { slug: slugVal },
-        update: {
-          title: titleVal,
-          image: imageVal,
-          category: catVal,
-          shortDescription: descVal,
-          ingredients: typeof r.ingredients === 'string' ? r.ingredients : JSON.stringify(r.ingredients),
-          steps: typeof r.steps === 'string' ? r.steps : JSON.stringify(r.steps),
-          tags: JSON.stringify(tagsVal),
-          keywords: JSON.stringify(keywordsVal),
-          sourceType: 'internal',
-          status: 'verified',
-          isVerified: true,
-          updatedAt: new Date(),
-        },
-        create: {
-          slug: slugVal,
-          title: titleVal,
-          image: imageVal,
-          category: catVal,
-          shortDescription: descVal,
-          ingredients: typeof r.ingredients === 'string' ? r.ingredients : JSON.stringify(r.ingredients),
-          steps: typeof r.steps === 'string' ? r.steps : JSON.stringify(r.steps),
-          tags: JSON.stringify(tagsVal),
-          keywords: JSON.stringify(keywordsVal),
-          sourceType: 'internal',
-          sourceName: 'Rasaji',
-          status: 'verified',
-          isVerified: true,
-          likes: r.likes || 0,
-          bookmarks: 0,
-          views: 0,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        }
-      });
-      upsertedCount++;
-    } catch (err) {
-      console.error(`  [FAIL] Failed to import recipe: ${titleVal}`, err.message);
-    }
-  }
-  
-  console.log(`\nImport complete! Successfully upserted ${upsertedCount} sanitized internal verified recipes.`);
-  
-  // Safe cascade deletes for UserAction constraints
-  const cleanupConditions = [
-    { title: { contains: 'Kipas Sederhana', mode: 'insensitive' } },
-    { title: { contains: 'Babi', mode: 'insensitive' } }
-  ];
+    const existing = recipe.sourceUrl
+      ? await prisma.recipe.findUnique({ where: { sourceUrl: recipe.sourceUrl }, select: { slug: true } })
+      : null;
+    const slug = existing?.slug || recipe.slug;
+    const data = {
+      ...recipe,
+      ingredients: JSON.stringify(recipe.ingredients),
+      steps: JSON.stringify(recipe.steps),
+      tags: JSON.stringify(recipe.tags),
+      keywords: JSON.stringify(recipe.keywords),
+      sourceType: 'internal',
+      status: 'verified',
+      isVerified: true,
+      updatedAt: new Date(),
+    };
 
-  if (process.env.RESET_DB === 'true') {
-    console.log('RESET_DB=true detected. Including broad cleanup of external/unverified recipes...');
-    cleanupConditions.push({ status: { not: 'verified' } });
-    cleanupConditions.push({ sourceType: { not: 'internal' } });
-  } else {
-    console.log('Broad database cleanup skipped to preserve user-generated/scraped production data. (Set RESET_DB=true to force a full clean)');
+    await prisma.recipe.upsert({
+      where: { slug },
+      update: data,
+      create: { ...data, slug, likes: 0, bookmarks: 0, views: 0 },
+    });
+    imported += 1;
   }
 
-  const badRecipes = await prisma.recipe.findMany({
-    where: {
-      OR: cleanupConditions
-    },
-    select: { id: true }
-  });
-  
-  if (badRecipes.length > 0) {
-    const badIds = badRecipes.map(r => r.id);
-    await prisma.userAction.deleteMany({
-      where: { recipeId: { in: badIds } }
-    });
-    const deleteResult = await prisma.recipe.deleteMany({
-      where: { id: { in: badIds } }
-    });
-    console.log(`Cleaned up ${deleteResult.count} unverified or invalid records from database.`);
-  } else {
-    console.log('No invalid records to delete.');
-  }
-  
-  const counts = await prisma.recipe.aggregate({
-    _count: { id: true }
-  });
-  console.log(`\nTotal verified internal recipes in local database: ${counts._count.id}`);
+  console.log(`Imported or updated ${imported} recipes; skipped ${skipped} incomplete records.`);
 }
 
 main()
-  .catch((e) => {
-    console.error('Import failed:', e);
-    process.exit(1);
+  .catch((error) => {
+    console.error('Recipe import failed:', error.message);
+    process.exitCode = 1;
   })
   .finally(async () => {
     await prisma.$disconnect();

@@ -46,7 +46,6 @@ interface RawRecipe {
   likes?: number;
   bookmarks?: number;
   views?: number;
-  _isExternalMock?: boolean;
 }
 
 // ─── Normalize API response ──────────────────────────────
@@ -57,7 +56,7 @@ function normalize(raw: RawRecipe): Recipe {
     title: dedup(raw.title || 'Tanpa Judul'),
     image: raw.image || undefined,
     category: raw.category || 'Lainnya',
-    shortDescription: raw.shortDescription || buildDesc(raw),
+    shortDescription: raw.shortDescription || undefined,
     fullDescription: raw.fullDescription || undefined,
     ingredients: Array.isArray(raw.ingredients) ? (raw.ingredients as string[]) : [],
     tools: Array.isArray(raw.tools) ? (raw.tools as string[]) : undefined,
@@ -92,18 +91,9 @@ function normalize(raw: RawRecipe): Recipe {
       )
     ),
     views: raw.views || 0,
-    _isExternalMock: raw._isExternalMock || false,
   };
   
   return normalizeRecipe(baseRecipe);
-}
-
-function buildDesc(raw: RawRecipe): string {
-  const ings: string[] = Array.isArray(raw.ingredients) ? (raw.ingredients as string[]) : [];
-  if (ings.length > 0) {
-    return `Bahan utama: ${ings.slice(0, 3).join(', ')}${ings.length > 3 ? '...' : ''}`;
-  }
-  return 'Resep otentik Indonesia.';
 }
 
 // ─── API Functions ────────────────────────────────────────
@@ -120,16 +110,6 @@ export async function searchRecipes(query: string, filters?: SearchFilters): Pro
   if (!res.ok) throw new Error('Search failed');
   const data = await res.json();
   return Array.isArray(data) ? data.map(normalize) : [];
-}
-
-export async function searchExpandedRecipes(query: string): Promise<{ recipes: Recipe[], foodIntent: boolean | null }> {
-  const res = await fetch(`${API}/recipes/expand?q=${encodeURIComponent(query)}`);
-  if (!res.ok) throw new Error('Expand search failed');
-  const data = await res.json();
-  return {
-    recipes: Array.isArray(data.results) ? data.results.map(normalize) : [],
-    foodIntent: data.foodIntent
-  };
 }
 
 /** Get popular recipes sorted by likes + views */
@@ -191,18 +171,6 @@ export async function toggleBookmark(recipeId: string, action: 'bookmark' | 'unb
 /** Increment view count */
 export async function incrementView(recipeId: string): Promise<void> {
   fetch(`${API}/recipes/${recipeId}/view`, { method: 'POST' }).catch(() => {});
-}
-
-/** Cache an external recipe into the database */
-export async function cacheExternalRecipe(recipe: Partial<Recipe>): Promise<Recipe> {
-  const res = await fetch(`${API}/recipes/cache-external`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(recipe),
-  });
-  if (!res.ok) throw new Error(`API error: ${res.status}`);
-  const data = await res.json();
-  return normalize(data);
 }
 
 // ─── Legacy compat ────────────────────────────────────────

@@ -152,8 +152,6 @@
   font-size: 0.75rem;
 }
 
-.badge.status-scraped { background: #fef3c7; color: #92400e; }
-.badge.status-cached_unverified { background: #e0e7ff; color: #3730a3; }
 .badge.status-verified { background: #dcfce7; color: #166534; }
 .badge.status-rejected { background: #fee2e2; color: #991b1b; }
 

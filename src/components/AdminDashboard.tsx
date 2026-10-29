@@ -11,7 +11,7 @@ export function AdminDashboard() {
   const { user, isLoading } = useAuth();
   const [stats, setStats] = useState<ReviewStats | null>(null);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [activeTab, setActiveTab] = useState<string>('needs_review'); // 'needs_review', 'scraped', 'cached_unverified', 'verified', 'rejected', 'all'
+  const [activeTab, setActiveTab] = useState<string>('needs_review');
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
 
   const loadData = async (tab: string) => {
@@ -39,19 +39,19 @@ export function AdminDashboard() {
   return (
     <div className="admin-dashboard">
       <header className="admin-header">
-        <h1>Admin Review</h1>
-        <p>Cek resep dari sumber luar sebelum masuk sebagai resep terverifikasi.</p>
+        <h1>Manajemen Resep</h1>
+        <p>Tinjau dan rapikan resep sebelum ditampilkan di katalog Rasaji.</p>
       </header>
 
       {stats && (
         <div className="admin-stats">
           <div className="stat-card">
             <span>Menunggu Review</span>
-            <strong>{stats.scraped + stats.cached_unverified}</strong>
+            <strong>{stats.pending}</strong>
           </div>
           <div className="stat-card">
-            <span>Scraped</span>
-            <strong>{stats.scraped}</strong>
+            <span>Total Resep</span>
+            <strong>{stats.total}</strong>
           </div>
           <div className="stat-card">
             <span>Verified</span>
@@ -67,12 +67,6 @@ export function AdminDashboard() {
       <div className="admin-tabs">
         <button className={activeTab === 'needs_review' ? 'active' : ''} onClick={() => setActiveTab('needs_review')}>
           Menunggu Review
-        </button>
-        <button className={activeTab === 'scraped' ? 'active' : ''} onClick={() => setActiveTab('scraped')}>
-          Scraped
-        </button>
-        <button className={activeTab === 'cached_unverified' ? 'active' : ''} onClick={() => setActiveTab('cached_unverified')}>
-          Cached Unverified
         </button>
         <button className={activeTab === 'verified' ? 'active' : ''} onClick={() => setActiveTab('verified')}>
           Verified

@@ -7,8 +7,8 @@ import { RasajiLogo } from './RasajiLogo';
 import './Navbar.css';
 
 interface NavbarProps {
-  activeTab?: 'explore' | 'saved' | 'ai-search';
-  onTabChange?: (tab: 'explore' | 'saved' | 'ai-search') => void;
+  activeTab?: 'explore' | 'saved';
+  onTabChange?: (tab: 'explore' | 'saved') => void;
   breadcrumbLabel?: string;
 }
 

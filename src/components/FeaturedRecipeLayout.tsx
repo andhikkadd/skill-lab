@@ -1,4 +1,5 @@
 import type { Recipe } from '../types';
+import { getRecipeImage } from '../utils/imageUtils';
 import { RecipeActions } from './RecipeActions';
 import './FeaturedRecipeLayout.css';
 
@@ -36,7 +37,7 @@ export function FeaturedRecipeLayout({
           <div className="featured-large-card animate-fade-in" onClick={() => onRecipeClick(featuredRecipe)}>
             <div className="featured-large-img-container">
               <img
-                src={featuredRecipe.image || '/logo.ico'}
+                src={getRecipeImage(featuredRecipe)}
                 alt={featuredRecipe.title}
                 className="featured-large-img"
                 loading="lazy"
@@ -46,9 +47,9 @@ export function FeaturedRecipeLayout({
             <div className="featured-large-content">
               <div>
                 <h4 className="featured-large-title">{featuredRecipe.title}</h4>
-                <p className="featured-large-desc">
-                  {featuredRecipe.shortDescription || 'Resep otentik pilihan hari ini.'}
-                </p>
+                {featuredRecipe.shortDescription && (
+                  <p className="featured-large-desc">{featuredRecipe.shortDescription}</p>
+                )}
               </div>
               <RecipeActions
                 recipe={featuredRecipe}
@@ -69,7 +70,7 @@ export function FeaturedRecipeLayout({
               <div key={recipe.id} className="featured-small-card animate-fade-in" onClick={() => onRecipeClick(recipe)}>
                 <div className="featured-small-img-container">
                   <img
-                    src={recipe.image || '/logo.ico'}
+                    src={getRecipeImage(recipe)}
                     alt={recipe.title}
                     className="featured-small-img"
                     loading="lazy"

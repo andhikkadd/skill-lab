@@ -5,8 +5,7 @@ const API = '/api/admin';
 export interface ReviewStats {
   total: number;
   verified: number;
-  scraped: number;
-  cached_unverified: number;
+  pending: number;
   rejected: number;
 }
 

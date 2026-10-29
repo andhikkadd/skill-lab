@@ -10,13 +10,10 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "db:push": "npx prisma db push",
-    "db:seed": "node scripts/seed.js",
-    "db:setup": "npx prisma db push && node scripts/seed.js"
+    "db:import": "node scripts/importRecipes.js"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
     "bcryptjs": "^3.0.3",
-    "better-sqlite3": "^12.10.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "express-session": "^1.19.0",
@@ -31,7 +28,6 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
-    "cheerio": "^1.2.0",
     "eslint": "^10.3.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",

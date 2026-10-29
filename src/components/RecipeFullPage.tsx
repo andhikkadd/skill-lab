@@ -1,20 +1,12 @@
 /* eslint-disable react-hooks/set-state-in-effect, react-hooks/purity */
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import type { Recipe } from '../types';
 import { getRecipeImage } from '../utils/imageUtils';
-import { askRecipeAssistant } from '../services/aiRecipeService';
 import { useAuth } from '../contexts/AuthContext';
 import { toggleLike as apiToggleLike, toggleBookmark as apiToggleBookmark } from '../services/recipeApi';
 import { AuthModal } from './AuthModal';
-import { features } from '../config/features';
 import './RecipeFullPage.css';
-
-interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-}
 
 export function RecipeFullPage() {
   const { slug } = useParams();
@@ -24,16 +16,6 @@ export function RecipeFullPage() {
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-
-  // Tanya Rasaji state
-  const [isTanyaOpen, setIsTanyaOpen] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [aiQuestion, setAiQuestion] = useState('');
-  const [isAiLoading, setIsAiLoading] = useState(false);
-  const [showGreeting, setShowGreeting] = useState(true);
-  
-  const aiInputRef = useRef<HTMLInputElement>(null);
-  const chatBodyRef = useRef<HTMLDivElement>(null);
 
   // Auth / Actions state
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -72,28 +54,7 @@ export function RecipeFullPage() {
     };
     fetchRecipe();
 
-    // Auto dismiss greeting after 5 seconds
-    const timer = setTimeout(() => setShowGreeting(false), 5000);
-    return () => clearTimeout(timer);
   }, [slug]);
-
-  // Scroll chat to bottom when messages change
-  useEffect(() => {
-    if (chatBodyRef.current) {
-      chatBodyRef.current.scrollTop = chatBodyRef.current.scrollHeight;
-    }
-  }, [messages, isAiLoading, isTanyaOpen]);
-
-  // Initialize chat when opened
-  useEffect(() => {
-    if (isTanyaOpen && messages.length === 0) {
-      setMessages([{
-        id: 'initial',
-        role: 'assistant',
-        content: 'Hai! Aku bisa bantu jelasin resep ini, ganti bahan, atau bikin versinya lebih simpel.'
-      }]);
-    }
-  }, [isTanyaOpen, messages.length]);
 
   if (isLoading) return <div className="page-loading">Memuat resep...</div>;
   if (error || !recipe) return <div className="page-error"><p>{error}</p><button className="back-nav-btn" onClick={() => navigate('/')}>Kembali ke Beranda</button></div>;
@@ -111,11 +72,9 @@ export function RecipeFullPage() {
     }
     const currentlyLiked = isLiked;
     auth.updateAction(recipe.id, 'like', !currentlyLiked);
-    if (!recipe._isExternalMock) {
-      apiToggleLike(recipe.id, currentlyLiked ? 'unlike' : 'like').catch(() => {
+    apiToggleLike(recipe.id, currentlyLiked ? 'unlike' : 'like').catch(() => {
         auth.updateAction(recipe.id, 'like', currentlyLiked);
       });
-    }
   };
 
   const handleToggleBookmark = () => {
@@ -126,61 +85,10 @@ export function RecipeFullPage() {
     }
     const currentlyBookmarked = isBookmarked;
     auth.updateAction(recipe.id, 'bookmark', !currentlyBookmarked);
-    if (!recipe._isExternalMock) {
-      apiToggleBookmark(recipe.id, currentlyBookmarked ? 'unbookmark' : 'bookmark').catch(() => {
+    apiToggleBookmark(recipe.id, currentlyBookmarked ? 'unbookmark' : 'bookmark').catch(() => {
         auth.updateAction(recipe.id, 'bookmark', currentlyBookmarked);
       });
-    }
   };
-
-  const formatMessageText = (text: string) => {
-    // Remove markdown bolding for cleaner UI, or render simple bold
-    return text.replace(/\*\*(.*?)\*\*/g, '$1');
-  };
-
-  const handleAiAsk = async (question?: string) => {
-    const q = question || aiQuestion.trim();
-    if (!q || isAiLoading) return;
-
-    setShowGreeting(false);
-    
-    // Add user message
-    const userMsg: ChatMessage = { id: Date.now().toString(), role: 'user', content: q };
-    setMessages(prev => [...prev, userMsg]);
-    
-    setAiQuestion('');
-    setIsAiLoading(true);
-
-    try {
-      const response = await askRecipeAssistant(recipe, q);
-      const assistantMsg: ChatMessage = { 
-        id: (Date.now() + 1).toString(), 
-        role: 'assistant', 
-        content: formatMessageText(response.answer) 
-      };
-      setMessages(prev => [...prev, assistantMsg]);
-    } catch {
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: 'Maaf, terjadi kesalahan saat menghubungi Rasaji. Coba lagi nanti ya.'
-      }]);
-    } finally {
-      setIsAiLoading(false);
-      // Refocus input if on desktop (optional)
-      if (window.innerWidth > 768) {
-        aiInputRef.current?.focus();
-      }
-    }
-  };
-
-  const quickQuestions = [
-    'Kalau nggak ada bahan ini?',
-    'Bikin versi anak kos',
-    'Bikin lebih hemat',
-    'Ringkas langkahnya',
-    'Bikin lebih pedas'
-  ];
 
   // Merge tags and keywords for display, capitalize naturally, add exactly one # prefix, and limit to 3–5 chips
   const allTags = Array.from(
@@ -328,86 +236,6 @@ export function RecipeFullPage() {
           </main>
         </div>
       </div>
-
-      {/* 5. Floating Tanya Rasaji Assistant */}
-      {features.ENABLE_AI_ASSISTANT && (
-        <div className={`tanya-floating-container ${isTanyaOpen ? 'open' : ''}`}>
-          
-          {/* Greeting Bubble */}
-          {!isTanyaOpen && showGreeting && (
-            <div className="tanya-greeting-bubble animate-slide-up">
-              Hai, ada yang bisa Rasaji bantu?
-              <button className="close-greeting" onClick={(e) => { e.stopPropagation(); setShowGreeting(false); }}>✕</button>
-            </div>
-          )}
-
-          {isTanyaOpen && (
-            <div className="tanya-chat-window shadow-xl animate-scale-in">
-              <div className="tanya-chat-header">
-                 <div className="tanya-header-left">
-                   <div className="tanya-chat-title">
-                      <span className="sparkles-icon">✨</span>
-                      Tanya Rasaji
-                   </div>
-                   <div className="tanya-chat-subtitle">Tanya apa aja soal resep ini.</div>
-                 </div>
-                 <button className="tanya-close-btn" onClick={() => setIsTanyaOpen(false)}>
-                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                 </button>
-              </div>
-              
-              <div className="tanya-chat-body" ref={chatBodyRef}>
-                 {messages.map((msg) => (
-                   <div key={msg.id} className={`chat-message ${msg.role}`}>
-                     <div className="chat-bubble">
-                       {msg.content}
-                     </div>
-                   </div>
-                 ))}
-
-                 {isAiLoading && (
-                   <div className="chat-message assistant">
-                     <div className="chat-bubble loading-bubble">
-                       <div className="typing-dots">
-                         <span></span><span></span><span></span>
-                       </div>
-                     </div>
-                   </div>
-                 )}
-              </div>
-
-              <div className="tanya-chat-footer">
-                <div className="tanya-quick-chips-scroll">
-                  {quickQuestions.map((q, i) => (
-                    <button key={i} className="chip-btn" onClick={() => handleAiAsk(q)} disabled={isAiLoading}>
-                      {q}
-                    </button>
-                  ))}
-                </div>
-                <form className="tanya-chat-form" onSubmit={(e) => { e.preventDefault(); handleAiAsk(); }}>
-                  <input
-                    ref={aiInputRef}
-                    type="text"
-                    value={aiQuestion}
-                    onChange={(e) => setAiQuestion(e.target.value)}
-                    placeholder="Ketik pertanyaanmu..."
-                    disabled={isAiLoading}
-                  />
-                  <button type="submit" disabled={isAiLoading || !aiQuestion.trim()} className="send-btn">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {!isTanyaOpen && (
-            <button className="tanya-circle-fab" onClick={() => { setIsTanyaOpen(true); setShowGreeting(false); }}>
-               <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg>
-            </button>
-          )}
-        </div>
-      )}
 
       {showAuthModal && (
         <AuthModal

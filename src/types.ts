@@ -36,8 +36,6 @@ export interface Recipe {
   createdAt?: string;
   updatedAt?: string;
 
-  // Frontend-only: flag for external mock results not yet in DB
-  _isExternalMock?: boolean;
 }
 
 // ─── Search Filters ───────────────────────────────────────

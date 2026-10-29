@@ -5,7 +5,9 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const exportPath = path.join(__dirname, '..', 'prisma', 'local_recipes_export.json');
+const exportPath = process.argv[2]
+  ? path.resolve(process.cwd(), process.argv[2])
+  : path.join(__dirname, '..', 'recipes-export.json');
 
 const prisma = new PrismaClient();
 

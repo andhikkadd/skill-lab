@@ -125,25 +125,17 @@ function getDailyCategoryHighlights(recipesList: Recipe[]): IntentionCard[] {
 import { RecipeFullPage } from './components/RecipeFullPage';
 import { CategoryFilter } from './components/CategoryFilter';
 import { FeaturedRecipeLayout } from './components/FeaturedRecipeLayout';
-import { AiIngredientSearch } from './components/AiIngredientSearch';
-import { AiRecipeCard } from './components/AiRecipeCard';
-import { IngredientCtaCard } from './components/IngredientCtaCard';
 import { AuthModal } from './components/AuthModal';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { generateRecipeIdeasFromIngredients } from './services/aiRecipeService';
 import {
   searchRecipes,
-  searchExpandedRecipes,
   getLatestRecipes,
   getRecipesByCategory,
   toggleLike as apiToggleLike,
   toggleBookmark as apiToggleBookmark,
-  cacheExternalRecipe,
   getPopularRecipes,
 } from './services/recipeApi';
-import { searchExternalRecipes } from './services/externalSearchService';
 import { Footer } from './components/Footer';
-import { features } from './config/features';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { Navbar } from './components/Navbar';
 import { ScrollToTop } from './components/ScrollToTop';
@@ -151,7 +143,7 @@ import { TentangPage } from './pages/TentangPage';
 import { KontakPage } from './pages/KontakPage';
 import { BantuanPage } from './pages/BantuanPage';
 import { PrivasiPage } from './pages/PrivasiPage';
-import type { Recipe, AiRecipe } from './types';
+import type { Recipe } from './types';
 import { ProfilPage } from './pages/ProfilPage';
 import { PengaturanAkunPage } from './pages/PengaturanAkunPage';
 import { PopularRecipesPage } from './pages/PopularRecipesPage';
@@ -169,22 +161,16 @@ function HomeView() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [popularRecipes, setPopularRecipes] = useState<Recipe[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [aiRecipes, setAiRecipes] = useState<AiRecipe[]>([]);
-
-
-
-  const [isAiLoading, setIsAiLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchStatus, setSearchStatus] = useState<'idle' | 'searching_internal' | 'expanding_query' | 'searching_external' | 'done'>('idle');
-  const [nonFoodQuery, setNonFoodQuery] = useState(false);
+  const [searchStatus, setSearchStatus] = useState<'idle' | 'searching_internal' | 'done'>('idle');
 
 
 
   const [selectedRecipeForPreview, setSelectedRecipeForPreview] = useState<Recipe | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'explore' | 'saved' | 'ai-search'>('explore');
+  const [activeTab, setActiveTab] = useState<'explore' | 'saved'>('explore');
 
   // Auth modal state
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -259,7 +245,7 @@ function HomeView() {
 
     auth.updateAction(recipe.id, 'like', newLiked);
 
-    if (!recipe._isExternalMock) {
+    {
       apiToggleLike(recipe.id, newLiked ? 'like' : 'unlike')
         .then(res => {
           const syncLikes = (prev: Recipe[]) => prev.map(r => {
@@ -310,7 +296,7 @@ function HomeView() {
 
     auth.updateAction(recipe.id, 'bookmark', newBookmarked);
 
-    if (!recipe._isExternalMock) {
+    {
       apiToggleBookmark(recipe.id, newBookmarked ? 'bookmark' : 'unbookmark')
         .then(res => {
           const syncBookmarks = (prev: Recipe[]) => prev.map(r => {
@@ -337,17 +323,8 @@ function HomeView() {
     }
   }, [auth, isBookmarked, openAuth, showToast]);
 
-  const handleRecipeClick = useCallback(async (recipe: Recipe) => {
-    if (recipe._isExternalMock) {
-      try {
-        const cached = await cacheExternalRecipe(recipe);
-        setSelectedRecipeForPreview(cached);
-      } catch {
-        setSelectedRecipeForPreview(recipe);
-      }
-    } else {
-      setSelectedRecipeForPreview(recipe);
-    }
+  const handleRecipeClick = useCallback((recipe: Recipe) => {
+    setSelectedRecipeForPreview(recipe);
   }, []);
 
   const handleSearch = useCallback(async (query: string) => {
@@ -367,76 +344,8 @@ function HomeView() {
     setHasSearched(true);
     setSearchStatus('searching_internal');
     setIsLoading(true);
-    setNonFoodQuery(false);
-
     try {
-      // Step 1: Internal search
-      const internal = await searchRecipes(query);
-      setRecipes(internal);
-
-      // Rasaji 1.0: Stop here and don't fallback to AI/External unless explicitly enabled
-      if (!features.ENABLE_EXTERNAL_SEARCH && !features.ENABLE_AI_SEARCH) {
-        setSearchStatus('done');
-        setIsLoading(false);
-        return;
-      }
-
-      // If internal has enough results (>= 5), show immediately
-      if (internal.length >= 5) {
-        setSearchStatus('done');
-        setIsLoading(false);
-        return;
-      }
-
-      // Step 2: Expand Kitchen Query
-      setSearchStatus('expanding_query');
-      const { recipes: expandedInternal, foodIntent: expandIntent } = await searchExpandedRecipes(query);
-
-      // Server says this query is not food-related
-      if (expandIntent === false) {
-        setNonFoodQuery(true);
-        setRecipes(internal); // keep any internal results (likely 0)
-        setSearchStatus('done');
-        return;
-      }
-
-      // Dedup internal and expanded
-      const internalSlugs = new Set(internal.map(r => r.slug));
-      const internalTitles = new Set(internal.map(r => r.title.toLowerCase().trim()));
-
-      const uniqueExpanded = expandedInternal.filter(
-        r => !internalSlugs.has(r.slug) && !internalTitles.has(r.title.toLowerCase().trim())
-      );
-
-      const combinedInternal = [...internal, ...uniqueExpanded];
-      setRecipes(combinedInternal);
-
-      if (combinedInternal.length >= 5) {
-        setSearchStatus('done');
-        setIsLoading(false);
-        return;
-      }
-
-      // Step 3: Not enough expanded internal results — show what we have + search external
-      setSearchStatus('searching_external');
-
-      const { recipes: external, foodIntent } = await searchExternalRecipes(query);
-
-      if (foodIntent === false) {
-        setNonFoodQuery(true);
-        setSearchStatus('done');
-        return;
-      }
-
-      // Dedup external against combinedInternal
-      const combinedSlugs = new Set(combinedInternal.map(r => r.slug));
-      const combinedTitles = new Set(combinedInternal.map(r => r.title.toLowerCase().trim()));
-
-      const uniqueExternal = external.filter(
-        ext => !combinedSlugs.has(ext.slug) && !combinedTitles.has(ext.title.toLowerCase().trim())
-      );
-
-      setRecipes([...combinedInternal, ...uniqueExternal]);
+      setRecipes(await searchRecipes(query));
       setSearchStatus('done');
     } catch {
       setSearchStatus('done');
@@ -503,18 +412,6 @@ function HomeView() {
     }
   }, [location.state, resetToExplore, handleSavedTab, navigate]);
 
-  const handleAiSearch = async (ingredients: string[]) => {
-    setIsAiLoading(true);
-    try {
-      const ideas = await generateRecipeIdeasFromIngredients(ingredients, null);
-      setAiRecipes(ideas);
-    } catch (err) {
-      console.error('Gagal memuat resep AI:', err);
-      setAiRecipes([]);
-    }
-    finally { setIsAiLoading(false); }
-  };
-
   const savedRecipeIds = auth.user?.bookmarkedIds || [];
   const likedRecipeIds = auth.user?.likedIds || [];
   const bookmarkedRecipes = recipes.filter(r => savedRecipeIds.includes(r.id));
@@ -533,22 +430,6 @@ function HomeView() {
       />
 
       <main className="app-main">
-        {activeTab === 'ai-search' && features.ENABLE_AI_SEARCH && (
-          <div className="ai-search-view animate-fade-in">
-            <button className="back-btn" onClick={() => setActiveTab('explore')}>← Kembali ke Beranda</button>
-            <AiIngredientSearch onSearch={handleAiSearch} isLoading={isAiLoading} />
-            <div className="ai-recipes-grid">
-              {isAiLoading ? (
-                <div className="recipes-loading">Meracik ide resep untukmu...</div>
-              ) : aiRecipes.length > 0 ? (
-                aiRecipes.map(recipe => <AiRecipeCard key={recipe.id} recipe={recipe} />)
-              ) : (
-                <div className="empty-state"><p>Belum ada hasil. Silakan masukkan bahan-bahan di atas.</p></div>
-              )}
-            </div>
-          </div>
-        )}
-
         {activeTab === 'explore' && (
           <>
             <div className="hero-section" id="home-hero">
@@ -563,7 +444,6 @@ function HomeView() {
               placeholder="Cari resep, bahan, atau menu favorit..."
             />
 
-            {!hasSearched && features.ENABLE_AI_SEARCH && <IngredientCtaCard onClick={() => setActiveTab('ai-search')} />}
 
             <div className="category-section">
               <h3 className="category-heading">Lagi pengen masak apa?</h3>
@@ -581,7 +461,6 @@ function HomeView() {
                 likedRecipes={likedRecipeIds}
                 onToggleLike={handleToggleLike}
                 searchStatus={searchStatus}
-                nonFoodQuery={nonFoodQuery}
               />
             ) : hasSearched || selectedCategory ? (
               <>
@@ -600,7 +479,6 @@ function HomeView() {
                   likedRecipes={likedRecipeIds}
                   onToggleLike={handleToggleLike}
                   searchStatus={searchStatus}
-                  nonFoodQuery={nonFoodQuery}
                 />
               </>
             ) : (

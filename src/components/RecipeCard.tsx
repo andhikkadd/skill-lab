@@ -32,9 +32,9 @@ export function RecipeCard({ recipe, onClick, index, isSaved, onToggleSave, isLi
       <div className="recipe-content">
         <h3 className="recipe-title">{recipe.title}</h3>
 
-        <p className="recipe-desc line-clamp-2">
-          {recipe.shortDescription || 'Resep otentik pilihan kami.'}
-        </p>
+        {recipe.shortDescription && (
+          <p className="recipe-desc line-clamp-2">{recipe.shortDescription}</p>
+        )}
 
         <RecipeActions 
           recipe={recipe}
